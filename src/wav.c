@@ -70,8 +70,7 @@ void wav_set_metadata(WavAudio *audio, const char *title, const char *author, co
     if (description) snprintf(audio->meta.description, sizeof(audio->meta.description), "%s", description);
 }
 
-int wav_load(const char *path, WavAudio *audio) {
-    if (!path || !audio) return -1;
+static int wav_load_pcm(const char *path, WavAudio *audio) {
     memset(audio, 0, sizeof(WavAudio));
     FILE *f = fopen(path, "rb");
     if (!f) return -1;
@@ -115,6 +114,27 @@ int wav_load(const char *path, WavAudio *audio) {
         return -1;
     }
     return 0;
+}
+
+static int decode_to_temp_wav(const char *src_path, const char *tmp_path) {
+    if (strchr(src_path, '\'')) return -1;
+    char cmd[1024];
+    int n = snprintf(cmd, sizeof(cmd),
+                     "ffmpeg -v error -y -i '%s' -acodec pcm_s16le '%s'",
+                     src_path, tmp_path);
+    return (n > 0 && (size_t)n < sizeof(cmd) && system(cmd) == 0) ? 0 : -1;
+}
+
+int wav_load(const char *path, WavAudio *audio) {
+    if (!path || !audio) return -1;
+    if (wav_load_pcm(path, audio) == 0) return 0;
+
+    const char *tmp_wav = "/tmp/wavtool_decoded.wav";
+    if (decode_to_temp_wav(path, tmp_wav) != 0) return -1;
+
+    int status = wav_load_pcm(tmp_wav, audio);
+    remove(tmp_wav);
+    return status;
 }
 
 int wav_save(const char *path, const WavAudio *audio) {
