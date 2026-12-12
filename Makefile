@@ -8,7 +8,7 @@ BINDIR ?= $(PREFIX)/bin
 TARGET = wavtool
 SRC = $(wildcard src/*.c)
 
-.PHONY: all build clean install uninstall
+.PHONY: all build clean install uninstall compiledb
 
 all: build
 
@@ -26,3 +26,16 @@ install: $(TARGET)
 
 uninstall:
 	rm -f $(BINDIR)/$(TARGET)
+
+compiledb: compile_commands.json
+
+compile_commands.json: $(SRC) $(wildcard include/*.h) Makefile
+	@echo "[" > $@
+	@n=0; total=$(words $(SRC)); \
+	for f in $(SRC); do \
+		n=$$((n+1)); \
+		printf '  {"directory": "%s", "file": "%s", "command": "%s %s -c %s"}' \
+			"$(CURDIR)" "$(CURDIR)/$$f" "$(CC)" "$(CFLAGS)" "$$f" >> $@; \
+		if [ $$n -lt $$total ]; then echo "," >> $@; else echo "" >> $@; fi; \
+	done
+	@echo "]" >> $@

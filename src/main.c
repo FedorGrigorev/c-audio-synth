@@ -1,9 +1,5 @@
-#include "wav.h"
-#include <assert.h>
-#include <math.h>
-#include <stdio.h>
-#include <string.h>
+#include "tui.h"
 
 int main(void) {
-    return 0;
+    return tui_run();
 }

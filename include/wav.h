@@ -1,5 +1,5 @@
-#ifndef WAV_H
-#define WAV_H
+#pragma once
+
 
 #include <stddef.h>
 #include <stdint.h>
@@ -34,5 +34,3 @@ int wav_create(WavAudio *audio, uint32_t sample_rate, uint16_t num_channels, siz
 void wav_set_metadata(WavAudio *audio, const char *title, const char *author, const char *description);
 void wav_free(WavAudio *audio);
 void wav_print_info(const WavAudio *audio);
-
-#endif
