@@ -1,33 +1,38 @@
 # WAV Audio Editor & Mini-Synth
 
-A lightweight C command-line application for loading, editing, generating, and saving uncompressed 16-bit PCM `.wav` audio files using only the C standard library. It manipulates raw audio samples directly in memory while automatically maintaining valid RIFF/WAV binary headers.
+A lightweight C11 command-line and interactive terminal UI (TUI) application (`wavtool`) for loading, editing, mixing, synthesizing, rendering MIDI, previewing, and saving audio files. It operates directly on 16-bit PCM `.wav` sample buffers in memory while maintaining valid RIFF/WAVE binary headers and `LIST`/`INFO` metadata, using zero third-party C libraries (with optional `ffmpeg`/`ffplay`/`ffprobe`/`aplay` CLI tools for compressed formats and playback).
 
 ## Features
 
-1. Trim & Concatenate (`trim` / `merge`)
-    - Slices a `.wav` file between two given timestamps (in seconds) or joins two compatible `.wav` files into a single continuous track.
+1. Audio I/O, Metadata & Format Conversion (`wav_load` / `wav_save` / `wav_set_metadata`)
+    - Reads and writes uncompressed 16-bit PCM `.wav` files with `LIST`/`INFO` metadata tags (`INAM` title, `IART` author, `ICMT` description), and seamlessly handles compressed formats via `ffmpeg`.
     - Acceptance criteria:
-        - Accurately converts start and end timestamps to sample indices and extracts the exact audio segment without altering sample rate or channel count.
-        - Concatenates two `.wav` files with matching sample rates and channel counts, updating the RIFF and `data` chunk sizes in the output header so the resulting file plays cleanly in standard media players.
-        - Validates input headers and returns a clear error message on invalid timestamps or mismatched audio formats.
+        - Loads standard 16-bit PCM RIFF/WAVE files natively without invoking external tools, and falls back to `ffmpeg` decoding for compressed audio (`.mp3`, `.flac`, `.ogg`, `.m4a`, etc.) or non-16-bit WAV files.
+        - Preserves and edits title, author, and description metadata inside properly padded `LIST`/`INFO` chunks on export.
+        - Saves directly to PCM `.wav`, or automatically encodes to `.mp3`, `.flac`, `.ogg`, `.m4a`, and `.opus` via `ffmpeg` based on the output file extension.
+        - 
+3. Audio Effects Processing (`volume` / `fade` / `echo` / `reverse` / `tremolo` / `overdrive` / `bitcrush` / `slowed_reverb`)
+    - Applies amplitude, envelope, delay, time, and distortion effects directly to the in-memory audio buffer.
+    - Acceptance criteria:
+        - Scales `int16_t` samples by the requested gain factor (`volume`) and applies linear fade-in/fade-out ramps (`fade`) without modifying samples outside the fade window.
+        - Uses a dynamically allocated circular buffer to mix delayed samples (`delay_ms`, `decay`) back into the signal (`echo`) while clamping all output values to `[-32768, 32767]` to prevent integer overflow distortion.
+        - Supports track reversal (`reverse`), LFO tremolo (`rate`, `depth`), overdrive (`drive >= 1.0`), bitcrushing and downsampling (`1-16` bits, factor `>= 1`), and slowed+reverb (`speed 0.25-2.0`, `wet 0.0-1.0`).
 
-2. Volume Scaling & Linear Fade Envelope (`volume` / `fade`)
-    - Adjusts the overall amplitude of an audio track and applies smooth linear fade-in and fade-out transitions over a specified duration.
+4. Waveform Synthesizer & MIDI Renderer (`synth` / `midi_render`)
+    - Generates pure and modeled audio waveforms from scratch and interprets Standard MIDI Files (`.mid` / `.midi`) into stereo 16-bit PCM audio.
     - Acceptance criteria:
-        - Scales all `int16_t` samples by the requested gain factor while clamping values to `[-32768, 32767]` to prevent integer overflow distortion.
-        - Applies a linear ramp from `0.0` to `1.0` over the first `N` seconds for fade-in and `1.0` to `0.0` over the final `N` seconds for fade-out without modifying samples outside the fade window.
-
-3. Circular-Buffer Echo & Waveform Synthesizer (`echo` / `synth`)
-    - Applies a configurable delay/echo effect to an existing track and generates pure audio waveforms (sine, square, triangle) from a target frequency and duration.
-    - Acceptance criteria:
-        - Implements a dynamically allocated circular buffer to mix delayed samples (`delay_ms` and `decay` factor) back into the signal while clamping output values to 16-bit limits.
-        - Synthesizes valid 16-bit PCM `.wav` files for `sine`, `square`, and `triangle` waveforms at a given frequency (Hz) and duration (seconds) with zero memory leaks.
+        - Synthesizes `Sine`, `Square`, `Triangle`, `Sawtooth`, `Noise`, `Pluck`, and `FM Piano` voices via a shared `synth_sample()` generator with fade envelopes to avoid clicks and zero memory leaks.
+        - Parses Format 0 and Format 1 MIDI files including running status, variable-length quantities, multi-track tempo maps, SMPTE timing, and polyphonic chords.
+        - Supports automatic General MIDI program-to-synth mapping (`Auto GM+Drums`) or a single manual synth voice, synthesizes percussion on channel 10 (kick, snare/clap, hi-hats, cymbals, toms), applies stereo panning, and peak-normalizes output to avoid clipping.
 
 ## Dependencies
 
-- GCC
+- GCC (with `-std=c11`, `-Wall`, `-Wextra`)
 - Make
 - Standard C Math Library (`-lm`)
+- POSIX-compatible OS (uses `<termios.h>`, `<dirent.h>`, `fork`/`exec`, and `clock_gettime`)
+- `ffmpeg` and `ffprobe` (optional, for compressed audio import/export and external duration detection)
+- `ffplay` or `aplay` (optional, for background audio playback preview)
 
 ## Build Instructions
 
@@ -50,5 +55,9 @@ make test
 ## Usage Examples
 
 ```bash
-./program_name [arguments]
+# Launch the interactive TUI studio
+./wavtool
+
+# Run CLI commands when arguments are passed
+./wavtool info track.wav
 ```
