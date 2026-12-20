@@ -1,41 +1,41 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -std=c11 -Iinclude
+CC      = gcc
+CFLAGS  = -Wall -Wextra -std=c11 -Iinclude
 LDFLAGS = -lm
 
-PREFIX ?= /usr/local
-BINDIR ?= $(PREFIX)/bin
+PREFIX  ?= /usr/local
+BINDIR  ?= $(PREFIX)/bin
 
-TARGET = wavtool
-SRC = $(wildcard src/*.c)
+TARGET   = wavtool
+SRCS     = $(wildcard src/*.c)
+LIB_SRCS = $(filter-out src/main.c src/cli.c src/tui.c, $(SRCS))
 
-.PHONY: all build clean install uninstall compiledb
+TEST_TARGET = test_all
+TEST_SRC    = tests/test_all.c
+
+.PHONY: all build test valgrind install uninstall clean
 
 all: build
 
 build: $(TARGET)
 
-$(TARGET): $(SRC)
-	$(CC) $(CFLAGS) $(SRC) -o $(TARGET) $(LDFLAGS)
+$(TARGET): $(SRCS)
+	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET) $(LDFLAGS)
 
-clean:
-	rm -f $(TARGET)
+$(TEST_TARGET): $(TEST_SRC) $(LIB_SRCS)
+	$(CC) $(CFLAGS) $(TEST_SRC) $(LIB_SRCS) -o $(TEST_TARGET) $(LDFLAGS)
+
+test: $(TEST_TARGET)
+	./$(TEST_TARGET)
+
+valgrind: $(TEST_TARGET)
+	valgrind --leak-check=full --error-exitcode=1 ./$(TEST_TARGET)
 
 install: $(TARGET)
-	install -d $(BINDIR)
-	install -m 755 $(TARGET) $(BINDIR)
+	install -d "$(DESTDIR)$(BINDIR)"
+	install -m 755 $(TARGET) "$(DESTDIR)$(BINDIR)/$(TARGET)"
 
 uninstall:
-	rm -f $(BINDIR)/$(TARGET)
+	rm -f "$(DESTDIR)$(BINDIR)/$(TARGET)"
 
-compiledb: compile_commands.json
-
-compile_commands.json: $(SRC) $(wildcard include/*.h) Makefile
-	@echo "[" > $@
-	@n=0; total=$(words $(SRC)); \
-	for f in $(SRC); do \
-		n=$$((n+1)); \
-		printf '  {"directory": "%s", "file": "%s", "command": "%s %s -c %s"}' \
-			"$(CURDIR)" "$(CURDIR)/$$f" "$(CC)" "$(CFLAGS)" "$$f" >> $@; \
-		if [ $$n -lt $$total ]; then echo "," >> $@; else echo "" >> $@; fi; \
-	done
-	@echo "]" >> $@
+clean:
+	rm -f $(TARGET) $(TEST_TARGET)
